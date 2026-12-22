@@ -12,7 +12,9 @@ lifecycle data.
 - Deactivation and profile lifecycle operations
 
 Authentication has moved to `squadyatra-auth`. This service does not issue tokens,
-store passwords, call Supabase, or accept registration and password-reset requests.
+store passwords or accept registration and password-reset requests.
+On every API request, it calls `POST /api/auth/validate` and derives the verified user
+identity and role from the authentication response.
 Its stable account identifier is the same UUID stored as `auth_accounts.id`.
 
 ## API

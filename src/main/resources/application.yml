@@ -25,6 +25,9 @@ spring:
   mvc:
     problemdetails:
       enabled: true
+squadyatra:
+  auth:
+    validation-url: ${AUTH_VALIDATION_URL:http://localhost:8082/api/auth/validate}
 management:
   endpoints:
     web:
