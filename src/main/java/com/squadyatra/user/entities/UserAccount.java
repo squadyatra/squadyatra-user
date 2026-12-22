@@ -5,7 +5,6 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 import com.squadyatra.user.enums.AccountStatus;
-import com.squadyatra.user.enums.RegistrationStatus;
 import com.squadyatra.user.enums.UserType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -20,11 +19,6 @@ import jakarta.persistence.Version;
 public class UserAccount {
     @Id
     private UUID id;
-    @Column(unique = true)
-    private UUID supabaseUserId;
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 20)
-    private RegistrationStatus registrationStatus = RegistrationStatus.COMPLETED;
     @Column(nullable = false, length = 320)
     private String email;
     @Column(nullable = false, length = 100)
@@ -65,51 +59,12 @@ public class UserAccount {
 
     public UserAccount(UUID id, String email, String fullName) {
         this.id = id;
-        this.supabaseUserId = id;
         this.email = email;
         this.fullName = fullName;
         this.createdAt = Instant.now();
         this.updatedAt = this.createdAt;
     }
 
-    public static UserAccount pending(UUID id, String email, String fullName, String phone) {
-        UserAccount account = new UserAccount(id, email, fullName);
-        account.supabaseUserId = null;
-        account.registrationStatus = RegistrationStatus.PENDING;
-        account.status = AccountStatus.INACTIVE;
-        account.phone = phone;
-        return account;
-    }
-
-    public UUID getSupabaseUserId() {
-        return supabaseUserId;
-    }
-
-    public RegistrationStatus getRegistrationStatus() {
-        return registrationStatus;
-    }
-
-    public void completeRegistration(UUID supabaseUserId) {
-        this.supabaseUserId = supabaseUserId;
-        this.registrationStatus = RegistrationStatus.COMPLETED;
-        this.status = AccountStatus.ACTIVE;
-        this.updatedAt = Instant.now();
-    }
-
-    public void failRegistration() {
-        this.registrationStatus = RegistrationStatus.FAILED;
-        this.updatedAt = Instant.now();
-    }
-
-    public void retryRegistration(String fullName, String phone) {
-        if (registrationStatus != RegistrationStatus.FAILED || supabaseUserId != null) {
-            throw new IllegalStateException("Only a failed unmapped registration can be retried");
-        }
-        this.fullName = fullName;
-        this.phone = phone;
-        this.registrationStatus = RegistrationStatus.PENDING;
-        this.updatedAt = Instant.now();
-    }
 
     public UUID getId() {
         return id;

@@ -12,13 +12,10 @@ import com.squadyatra.user.dto.TypeChange;
 import com.squadyatra.user.dto.UserSummary;
 import com.squadyatra.user.dto.UserView;
 import com.squadyatra.user.entities.AuditEntry;
-import com.squadyatra.user.entities.IdentitySync;
 import com.squadyatra.user.entities.UserAccount;
 import com.squadyatra.user.enums.AccountStatus;
-import com.squadyatra.user.enums.RegistrationStatus;
 import com.squadyatra.user.enums.UserType;
 import com.squadyatra.user.repository.AuditRepository;
-import com.squadyatra.user.repository.IdentitySyncRepository;
 import com.squadyatra.user.repository.UserRepository;
 import com.squadyatra.user.service.UserService;
 import org.slf4j.MDC;
@@ -34,12 +31,9 @@ import org.springframework.web.server.ResponseStatusException;
 public class UserServiceImpl implements UserService {
     private final UserRepository users;
     private final AuditRepository audit;
-    private final IdentitySyncRepository sync;
-
-    public UserServiceImpl(UserRepository users, AuditRepository audit, IdentitySyncRepository sync) {
+    public UserServiceImpl(UserRepository users, AuditRepository audit) {
         this.users = users;
         this.audit = audit;
-        this.sync = sync;
     }
 
     @Transactional(readOnly = true)
@@ -119,7 +113,6 @@ public class UserServiceImpl implements UserService {
             throw problem(HttpStatus.CONFLICT, "Administrators cannot change their own account status");
         }
         UserAccount account = locked(id);
-        ensureRegistered(account);
         version(account, request.version());
         account.setStatus(request.status());
         account.setStatusReason(request.reason());
@@ -134,35 +127,16 @@ public class UserServiceImpl implements UserService {
             throw problem(HttpStatus.CONFLICT, "Administrators cannot change their own user type");
         }
         UserAccount account = locked(id);
-        ensureRegistered(account);
         version(account, request.version());
         account.setUserType(request.userType());
         return changed(account, actor.getId(), "USER_TYPE_CHANGED", request.reason(), true);
-    }
-
-    @Override
-    public void retrySync(UUID userId, UUID id) {
-        UserAccount actor = active(subject(userId));
-        admin(actor);
-        ensureRegistered(locked(id));
-        enqueue(id);
-        record(actor.getId(), id, "IDENTITY_SYNC_RETRIED", null);
     }
 
     private UserView changed(UserAccount account, UUID actor, String action, String reason, boolean synchronize) {
         account.setUpdatedAt(Instant.now());
         users.flush();
         record(actor, account.getId(), action, reason);
-        if (synchronize) {
-            enqueue(account.getId());
-        }
         return UserView.from(account);
-    }
-
-    private void enqueue(UUID id) {
-        IdentitySync entry = sync.findById(id).orElseGet(() -> new IdentitySync(id));
-        entry.reset();
-        sync.save(entry);
     }
 
     private void record(UUID actor, UUID target, String action, String reason) {
@@ -178,14 +152,8 @@ public class UserServiceImpl implements UserService {
     }
 
     private void ensureActive(UserAccount account) {
-        if (account.getStatus() != AccountStatus.ACTIVE || account.getRegistrationStatus() != RegistrationStatus.COMPLETED) {
+        if (account.getStatus() != AccountStatus.ACTIVE) {
             throw problem(HttpStatus.FORBIDDEN, "Account is not active");
-        }
-    }
-
-    private void ensureRegistered(UserAccount account) {
-        if (account.getRegistrationStatus() != RegistrationStatus.COMPLETED) {
-            throw problem(HttpStatus.CONFLICT, "Registration must be completed before changing this account");
         }
     }
 
@@ -210,8 +178,10 @@ public class UserServiceImpl implements UserService {
     }
 
     private UUID subject(UUID userId) {
-        return users.findBySupabaseUserId(userId).map(UserAccount::getId)
-            .orElseThrow(() -> problem(HttpStatus.NOT_FOUND, "No user profile is mapped to this identity"));
+        if (!users.existsById(userId)) {
+            throw problem(HttpStatus.NOT_FOUND, "No user profile is mapped to this identity");
+        }
+        return userId;
     }
 
     private ResponseStatusException problem(HttpStatus status, String message) {

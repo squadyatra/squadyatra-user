@@ -25,13 +25,6 @@ spring:
   mvc:
     problemdetails:
       enabled: true
-supabase:
-  auth:
-    url: ${SUPABASE_URL}
-    service-role-key: ${SUPABASE_SERVICE_ROLE_KEY:}
-    publishable-key: ${SUPABASE_PUBLISHABLE_KEY:}
-    password-reset-redirect: ${PASSWORD_RESET_REDIRECT}
-    email-confirmation-redirect: ${EMAIL_CONFIRMATION_REDIRECT}
 management:
   endpoints:
     web:

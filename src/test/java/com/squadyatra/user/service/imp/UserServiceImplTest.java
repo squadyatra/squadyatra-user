@@ -11,7 +11,6 @@ import com.squadyatra.user.entities.UserAccount;
 import com.squadyatra.user.enums.AccountStatus;
 import com.squadyatra.user.enums.UserType;
 import com.squadyatra.user.repository.AuditRepository;
-import com.squadyatra.user.repository.IdentitySyncRepository;
 import com.squadyatra.user.repository.UserRepository;
 import com.squadyatra.user.service.UserService;
 import org.junit.jupiter.api.BeforeEach;
@@ -26,8 +25,7 @@ import static org.mockito.Mockito.*;
 class UserServiceImplTest {
     private final UserRepository users = mock(UserRepository.class);
     private final AuditRepository audit = mock(AuditRepository.class);
-    private final IdentitySyncRepository sync = mock(IdentitySyncRepository.class);
-    private final UserService service = new UserServiceImpl(users, audit, sync);
+    private final UserService service = new UserServiceImpl(users, audit);
     private final UUID id = UUID.randomUUID();
     private UserAccount account;
 
@@ -35,19 +33,14 @@ class UserServiceImplTest {
     void setup() {
         account = new UserAccount(id, "traveler@example.com", "Traveler");
         when(users.findById(id)).thenReturn(Optional.of(account));
-        when(users.findBySupabaseUserId(id)).thenReturn(Optional.of(account));
+        when(users.existsById(id)).thenReturn(true);
         when(users.findForUpdate(id)).thenReturn(Optional.of(account));
-        when(sync.findById(any())).thenReturn(Optional.empty());
     }
 
     @Test
-        void gatewayIdentityIsResolvedThroughTheSupabaseMapping() {
-                UUID providerId = UUID.randomUUID();
-                account.completeRegistration(providerId);
-                when(users.findBySupabaseUserId(providerId)).thenReturn(Optional.of(account));
-                UserView result = service.me(providerId);
+        void gatewayIdentityIsResolvedThroughTheCanonicalAccountId() {
+                UserView result = service.me(id);
                 assertThat(result.id()).isEqualTo(id);
-                assertThat(result.supabaseUserId()).isEqualTo(providerId);
     }
 
     @Test
@@ -66,11 +59,10 @@ class UserServiceImplTest {
     }
 
     @Test
-    void selfDeactivationAuditsAndQueuesIdentitySync() {
+    void selfDeactivationAuditsTheAccount() {
         assertThat(service.deactivate(id, new Deactivation("Taking a break", 0)).status())
                 .isEqualTo(AccountStatus.INACTIVE);
         verify(audit).save(any());
-        verify(sync).save(any());
     }
 
     @Test

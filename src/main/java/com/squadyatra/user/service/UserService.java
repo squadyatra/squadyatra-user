@@ -27,5 +27,4 @@ public interface UserService {
 
     UserView type(UUID userId, UUID id, TypeChange request);
 
-    void retrySync(UUID userId, UUID id);
 }
