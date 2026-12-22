@@ -49,6 +49,8 @@ public class AuthenticationValidationFilter extends OncePerRequestFilter {
         try {
             HttpRequest validationRequest = HttpRequest.newBuilder(URI.create(properties.validationUrl()))
                     .header("Authorization", authorization)
+                    .header("X-Required-Permissions",
+                            method.equals("GET") ? "users:read" : "users:write")
                     .POST(HttpRequest.BodyPublishers.noBody())
                     .build();
             HttpResponse<String> validation = client.send(validationRequest,
